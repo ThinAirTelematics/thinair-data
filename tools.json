@@ -1,7 +1,7 @@
 [
   {
     "name": "add_connection",
-    "description": "Get a secure one-time link to register a new database connection with ThinAir Data (postgres, mysql, or mssql). This tool does NOT take a connection string as input — you'll open the returned link and paste the connection string into a secure web form; it is never sent through chat. The response includes `connection_string_format` and `auth_note` for the chosen dialect — surface both to the user verbatim. IMPORTANT for mssql: Azure SQL uses Microsoft Entra, so the connection string is HOST/DATABASE only (no credentials) and the tenant/client/secret go in the form's separate fields — never construct or suggest an `mssql://CLIENT_ID:CLIENT_SECRET@host` string (client secrets break URL parsing).",
+    "description": "Get a secure one-time link to register a new database connection with ThinAir Data (postgres, mysql, or mssql). This tool does NOT take a connection string as input — you'll open the returned link and paste the connection string into a secure web form; it is never sent through chat. The response includes `connection_string_format` and `auth_note` for the chosen dialect. For mssql, Azure SQL uses Microsoft Entra: the connection string is HOST/DATABASE only (no credentials) and the tenant ID, client ID and secret go in the form's separate fields. An `mssql://CLIENT_ID:CLIENT_SECRET@host` string does not work, because client secrets break URL parsing.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -85,6 +85,381 @@
       "title": "Add Database Connection",
       "readOnlyHint": false,
       "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "add_firewall_rule",
+    "description": "Add a SQL firewall rule to a connection. The RE2 pattern is matched against query text; block rules refuse matching queries within 60s, warn and log rules are advisory and never refuse. Limits: 50 rules per connection, 512-character patterns. Requires the tools:write scope. Counts against daily quota. [ARCHITECT tier]",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "rule_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "Rule name"
+        },
+        "pattern": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "RE2 pattern to match"
+        },
+        "block_action": {
+          "description": "Action when matched (default block)",
+          "type": "string",
+          "enum": [
+            "block",
+            "warn",
+            "log"
+          ]
+        },
+        "message": {
+          "description": "Message shown when the rule triggers",
+          "type": "string",
+          "maxLength": 500
+        },
+        "connection": {
+          "description": "Connection name, as shown by list_connections. Defaults to the first connection added.",
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "required": [
+        "rule_name",
+        "pattern"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "pattern": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "pattern",
+                "action"
+              ],
+              "additionalProperties": {}
+            },
+            {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "details": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                },
+                "retry_after_s": {
+                  "type": "number"
+                },
+                "internal_code": {
+                  "type": "string"
+                },
+                "retryable": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "error"
+              ],
+              "additionalProperties": {}
+            }
+          ]
+        },
+        "display": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "table",
+                    "chart",
+                    "metric",
+                    "code",
+                    "text",
+                    "list",
+                    "map"
+                  ]
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "chart": {
+              "type": "object",
+              "properties": {
+                "chartType": {
+                  "type": "string"
+                },
+                "x": {
+                  "type": "string"
+                },
+                "y": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  ]
+                },
+                "color": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "xLabel": {
+                  "type": "string"
+                },
+                "yLabel": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            },
+            "metric": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "trend": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "up",
+                        "down",
+                        "neutral"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "trendValue": {
+                  "type": "string"
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "good",
+                        "warning",
+                        "critical"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": {}
+            },
+            "code": {
+              "type": "object",
+              "properties": {
+                "language": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "sql",
+                        "json",
+                        "bash",
+                        "typescript"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "executable": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": {}
+            },
+            "map": {
+              "type": "object",
+              "properties": {
+                "lat": {
+                  "type": "string"
+                },
+                "lon": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            }
+          },
+          "additionalProperties": {}
+        },
+        "summary": {
+          "type": "string"
+        },
+        "insights": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "severity": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "info",
+                      "warning",
+                      "critical"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "column": {
+                "type": "string"
+              },
+              "value": {}
+            },
+            "required": [
+              "severity",
+              "message"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "meta": {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string"
+            },
+            "executionTimeMs": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "rowCount": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "rowCapReached": {
+              "type": "boolean"
+            },
+            "maskedColumns": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "maskedCells": {
+              "type": "number"
+            },
+            "connection": {
+              "type": "string"
+            },
+            "dialect": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "postgres",
+                    "mysql",
+                    "mssql"
+                  ]
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "cacheHit": {
+              "type": "boolean"
+            },
+            "plan": {}
+          },
+          "additionalProperties": {}
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": {}
+    },
+    "annotations": {
+      "title": "Add Firewall Rule",
+      "readOnlyHint": false,
+      "destructiveHint": true,
       "idempotentHint": false,
       "openWorldHint": false
     }
@@ -487,58 +862,29 @@
     }
   },
   {
-    "name": "configure_allowlist",
-    "description": "Manage HARD SQL guardrails for an enterprise connection: a TABLE ALLOWLIST (queries may reference only the listed tables — enforced at the AST level across subqueries/CTEs/JOINs) and a PII MASKING policy (mask flagged columns in query results). Both opt-out by default. action=view shows current policy + schema reference; set_tables replaces the allowlist (use [] to lock down everything); remove_allowlist disables it; set_pii_policy toggles masking + chooses which PII kinds to mask. Masking is a heuristic policy aid (not a compliance guarantee) and one-way per execution. [ENTERPRISE tier]",
+    "name": "compare_table",
+    "description": "Compare a table's current row count and latest record with its saved baseline. Read-only: the baseline is left as it is, and a table without one returns its current values and baseline: false. There is no scheduler; nothing runs between calls. Save a baseline with save_table_baseline. Counts against daily quota. [ARCHITECT tier]",
     "inputSchema": {
       "type": "object",
       "properties": {
-        "action": {
+        "table": {
           "type": "string",
-          "enum": [
-            "view",
-            "set_tables",
-            "remove_allowlist",
-            "set_pii_policy"
-          ],
-          "description": "What to do"
+          "maxLength": 256,
+          "description": "Table name, optionally schema-qualified"
         },
-        "tables": {
-          "description": "For set_tables: the allowlist. Bare ('users') or one-level schema-qualified ('public.users'). Empty array = lock down (no tables allowed).",
-          "maxItems": 500,
-          "type": "array",
-          "items": {
-            "type": "string",
-            "maxLength": 256
-          }
-        },
-        "pii_enabled": {
-          "description": "For set_pii_policy: enable or disable result masking.",
-          "type": "boolean"
-        },
-        "mask_patterns": {
-          "description": "For set_pii_policy: which PII kinds to mask (defaults to all when enabling without a list).",
-          "type": "array",
-          "items": {
-            "type": "string",
-            "enum": [
-              "email",
-              "ssn",
-              "phone",
-              "credit_card",
-              "ipv4",
-              "jwt",
-              "bearer_token"
-            ]
-          }
+        "column": {
+          "description": "Date column used for the latest record. Defaults to the first date column.",
+          "type": "string",
+          "maxLength": 256
         },
         "connection": {
-          "description": "Target connection name from this tenant's inventory. Call `list_connections` to see every name + dialect. If the user didn't specify, use the tenant's default (first added). Do not invent names — resolve from `list_connections` output.",
+          "description": "Connection name, as shown by list_connections. Defaults to the first connection added.",
           "type": "string",
           "maxLength": 256
         }
       },
       "required": [
-        "action"
+        "table"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
@@ -549,9 +895,30 @@
           "anyOf": [
             {
               "type": "object",
-              "propertyNames": {
-                "type": "string"
+              "properties": {
+                "table": {
+                  "type": "string"
+                },
+                "current_count": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "latest_record": {
+                  "type": [
+                    "string",
+                    "number",
+                    "null"
+                  ]
+                },
+                "baseline": {
+                  "type": "boolean"
+                }
               },
+              "required": [
+                "table"
+              ],
               "additionalProperties": {}
             },
             {
@@ -850,16 +1217,15 @@
       "additionalProperties": {}
     },
     "annotations": {
-      "title": "Configure Allowlist & PII Policy",
-      "readOnlyHint": false,
-      "destructiveHint": true,
-      "idempotentHint": false,
-      "openWorldHint": false
+      "title": "Compare Table",
+      "readOnlyHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
     }
   },
   {
     "name": "cross_db_query",
-    "description": "⚠️ SQL MUST BE VALID IN EVERY DIALECT YOU TARGET — stick to ANSI-ish SELECT syntax when mixing pg/mysql/mssql. `SELECT TOP 10` (mssql) or `LIMIT` (others) will fail on the wrong side. Run the same query across 2-4 connections in parallel; returns per-connection rows + errors for diffing. Canonical use cases: regional compare (`['mssql-reporting-us', 'mssql-reporting-eu']`), cross-dialect sync check (`['prod-postgres-fleet', 'prod-mysql-app']`), 3-env drift, 4-region compare. Resolve every connection name via `list_connections` first; tool fails per-connection on unknown names. Cap: 4 connections per call on every plan; to compare more, split into sequential calls of ≤4 and combine. [ARCHITECT tier]",
+    "description": "Run the same query across 2-4 connections in parallel; returns per-connection rows + errors for diffing. Canonical use cases: regional compare (`['mssql-reporting-us', 'mssql-reporting-eu']`), cross-dialect sync check (`['prod-postgres-fleet', 'prod-mysql-app']`), 3-env drift, 4-region compare. Resolve every connection name via `list_connections` first; tool fails per-connection on unknown names. Cap: 4 connections per call on every plan; to compare more, split into sequential calls of ≤4 and combine. The same SQL text runs on every connection, so it has to be valid in each dialect targeted: `SELECT TOP 10` works only on mssql and `LIMIT` only on the others. [ARCHITECT tier]",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1625,6 +1991,350 @@
       "readOnlyHint": true,
       "idempotentHint": true,
       "openWorldHint": true
+    }
+  },
+  {
+    "name": "delete_saved_query",
+    "description": "Permanently delete one saved query by name or id. Your database is not touched. Requires the tools:write scope. Counts against daily quota. [BUILD tier]",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Saved query name",
+          "type": "string",
+          "maxLength": 256
+        },
+        "id": {
+          "description": "Saved query ID, as an alternative to name",
+          "type": "string",
+          "maxLength": 256
+        },
+        "connection": {
+          "description": "Connection name, as shown by list_connections. Defaults to the first connection added.",
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "deleted": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "deleted"
+              ],
+              "additionalProperties": {}
+            },
+            {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "details": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                },
+                "retry_after_s": {
+                  "type": "number"
+                },
+                "internal_code": {
+                  "type": "string"
+                },
+                "retryable": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "error"
+              ],
+              "additionalProperties": {}
+            }
+          ]
+        },
+        "display": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "table",
+                    "chart",
+                    "metric",
+                    "code",
+                    "text",
+                    "list",
+                    "map"
+                  ]
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "chart": {
+              "type": "object",
+              "properties": {
+                "chartType": {
+                  "type": "string"
+                },
+                "x": {
+                  "type": "string"
+                },
+                "y": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  ]
+                },
+                "color": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "xLabel": {
+                  "type": "string"
+                },
+                "yLabel": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            },
+            "metric": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "trend": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "up",
+                        "down",
+                        "neutral"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "trendValue": {
+                  "type": "string"
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "good",
+                        "warning",
+                        "critical"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": {}
+            },
+            "code": {
+              "type": "object",
+              "properties": {
+                "language": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "sql",
+                        "json",
+                        "bash",
+                        "typescript"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "executable": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": {}
+            },
+            "map": {
+              "type": "object",
+              "properties": {
+                "lat": {
+                  "type": "string"
+                },
+                "lon": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            }
+          },
+          "additionalProperties": {}
+        },
+        "summary": {
+          "type": "string"
+        },
+        "insights": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "severity": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "info",
+                      "warning",
+                      "critical"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "column": {
+                "type": "string"
+              },
+              "value": {}
+            },
+            "required": [
+              "severity",
+              "message"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "meta": {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string"
+            },
+            "executionTimeMs": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "rowCount": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "rowCapReached": {
+              "type": "boolean"
+            },
+            "maskedColumns": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "maskedCells": {
+              "type": "number"
+            },
+            "connection": {
+              "type": "string"
+            },
+            "dialect": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "postgres",
+                    "mysql",
+                    "mssql"
+                  ]
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "cacheHit": {
+              "type": "boolean"
+            },
+            "plan": {}
+          },
+          "additionalProperties": {}
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": {}
+    },
+    "annotations": {
+      "title": "Delete Saved Query",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
     }
   },
   {
@@ -2759,7 +3469,7 @@
   },
   {
     "name": "find_n_plus_one",
-    "description": "Detect N+1 query patterns from your own query_history, not a live trace: fingerprints the last 100 recorded queries tenant-wide (numeric/string literals normalized to `?`; `connection` is accepted but does not scope which history is scanned) and flags any fingerprint repeated min_executions+ times (default 5), skipping trivial no-FROM-clause probes like SELECT 1. Always read-only. Needs populated history first (run queries via query_sql or saved_queries); empty history returns no patterns. Counts against daily quota. Returns fingerprint, execution count, total/avg time, an example query, and severity-ranked insights (critical above 20 repeats). [ARCHITECT tier]",
+    "description": "Detect N+1 query patterns from your own query_history, not a live trace: fingerprints the last 100 recorded queries tenant-wide (numeric/string literals normalized to `?`; `connection` is accepted but does not scope which history is scanned) and flags any fingerprint repeated min_executions+ times (default 5), skipping trivial no-FROM-clause probes like SELECT 1. Always read-only. Needs populated history first (run queries via query_sql or run_saved_query); empty history returns no patterns. Counts against daily quota. Returns fingerprint, execution count, total/avg time, an example query, and severity-ranked insights (critical above 20 repeats). [ARCHITECT tier]",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -3810,6 +4520,381 @@
     }
   },
   {
+    "name": "get_data_guardrails",
+    "description": "Show a connection's table allowlist and PII masking policy, plus its table names for reference. Both guardrails are off by default. Read-only. Counts against daily quota. [ENTERPRISE tier]",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "connection": {
+          "description": "Connection name, as shown by list_connections. Defaults to the first connection added.",
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "table_allowlist": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "table_allowlist_state": {
+                  "type": "string"
+                },
+                "pii_policy": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pii_policy_state": {
+                  "type": "string"
+                },
+                "schema_tables": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "table_allowlist",
+                "table_allowlist_state",
+                "pii_policy",
+                "pii_policy_state"
+              ],
+              "additionalProperties": {}
+            },
+            {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "details": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                },
+                "retry_after_s": {
+                  "type": "number"
+                },
+                "internal_code": {
+                  "type": "string"
+                },
+                "retryable": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "error"
+              ],
+              "additionalProperties": {}
+            }
+          ]
+        },
+        "display": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "table",
+                    "chart",
+                    "metric",
+                    "code",
+                    "text",
+                    "list",
+                    "map"
+                  ]
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "chart": {
+              "type": "object",
+              "properties": {
+                "chartType": {
+                  "type": "string"
+                },
+                "x": {
+                  "type": "string"
+                },
+                "y": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  ]
+                },
+                "color": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "xLabel": {
+                  "type": "string"
+                },
+                "yLabel": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            },
+            "metric": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "trend": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "up",
+                        "down",
+                        "neutral"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "trendValue": {
+                  "type": "string"
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "good",
+                        "warning",
+                        "critical"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": {}
+            },
+            "code": {
+              "type": "object",
+              "properties": {
+                "language": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "sql",
+                        "json",
+                        "bash",
+                        "typescript"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "executable": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": {}
+            },
+            "map": {
+              "type": "object",
+              "properties": {
+                "lat": {
+                  "type": "string"
+                },
+                "lon": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            }
+          },
+          "additionalProperties": {}
+        },
+        "summary": {
+          "type": "string"
+        },
+        "insights": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "severity": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "info",
+                      "warning",
+                      "critical"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "column": {
+                "type": "string"
+              },
+              "value": {}
+            },
+            "required": [
+              "severity",
+              "message"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "meta": {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string"
+            },
+            "executionTimeMs": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "rowCount": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "rowCapReached": {
+              "type": "boolean"
+            },
+            "maskedColumns": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "maskedCells": {
+              "type": "number"
+            },
+            "connection": {
+              "type": "string"
+            },
+            "dialect": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "postgres",
+                    "mysql",
+                    "mssql"
+                  ]
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "cacheHit": {
+              "type": "boolean"
+            },
+            "plan": {}
+          },
+          "additionalProperties": {}
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": {}
+    },
+    "annotations": {
+      "title": "Get Data Guardrails",
+      "readOnlyHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
     "name": "impact_analysis",
     "description": "Analyze the blast radius of a proposed schema change: FK dependencies, affected views, row count, risk score. [ARCHITECT tier]",
     "inputSchema": {
@@ -4646,6 +5731,704 @@
     }
   },
   {
+    "name": "list_firewall_rules",
+    "description": "List the SQL firewall rules on a connection, with each rule's name, pattern, action and message. Read-only. Counts against daily quota. [ARCHITECT tier]",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "connection": {
+          "description": "Connection name, as shown by list_connections. Defaults to the first connection added.",
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "pattern": {
+                    "type": "string"
+                  },
+                  "action": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": {}
+              }
+            },
+            {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "details": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                },
+                "retry_after_s": {
+                  "type": "number"
+                },
+                "internal_code": {
+                  "type": "string"
+                },
+                "retryable": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "error"
+              ],
+              "additionalProperties": {}
+            }
+          ]
+        },
+        "display": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "table",
+                    "chart",
+                    "metric",
+                    "code",
+                    "text",
+                    "list",
+                    "map"
+                  ]
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "chart": {
+              "type": "object",
+              "properties": {
+                "chartType": {
+                  "type": "string"
+                },
+                "x": {
+                  "type": "string"
+                },
+                "y": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  ]
+                },
+                "color": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "xLabel": {
+                  "type": "string"
+                },
+                "yLabel": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            },
+            "metric": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "trend": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "up",
+                        "down",
+                        "neutral"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "trendValue": {
+                  "type": "string"
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "good",
+                        "warning",
+                        "critical"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": {}
+            },
+            "code": {
+              "type": "object",
+              "properties": {
+                "language": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "sql",
+                        "json",
+                        "bash",
+                        "typescript"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "executable": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": {}
+            },
+            "map": {
+              "type": "object",
+              "properties": {
+                "lat": {
+                  "type": "string"
+                },
+                "lon": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            }
+          },
+          "additionalProperties": {}
+        },
+        "summary": {
+          "type": "string"
+        },
+        "insights": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "severity": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "info",
+                      "warning",
+                      "critical"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "column": {
+                "type": "string"
+              },
+              "value": {}
+            },
+            "required": [
+              "severity",
+              "message"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "meta": {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string"
+            },
+            "executionTimeMs": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "rowCount": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "rowCapReached": {
+              "type": "boolean"
+            },
+            "maskedColumns": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "maskedCells": {
+              "type": "number"
+            },
+            "connection": {
+              "type": "string"
+            },
+            "dialect": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "postgres",
+                    "mysql",
+                    "mssql"
+                  ]
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "cacheHit": {
+              "type": "boolean"
+            },
+            "plan": {}
+          },
+          "additionalProperties": {}
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": {}
+    },
+    "annotations": {
+      "title": "List Firewall Rules",
+      "readOnlyHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "list_saved_queries",
+    "description": "List the SELECT queries saved on this tenant (up to 100), optionally filtered by tag. Returns name, description, tags and creation date. Read-only. Counts against daily quota. [BUILD tier]",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "description": "Only return queries carrying this tag",
+          "type": "string",
+          "maxLength": 256
+        },
+        "connection": {
+          "description": "Connection name, as shown by list_connections. Defaults to the first connection added.",
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "tags": {
+                    "type": "string"
+                  },
+                  "runs": {
+                    "type": [
+                      "number",
+                      "string"
+                    ]
+                  },
+                  "created": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": {}
+              }
+            },
+            {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "details": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                },
+                "retry_after_s": {
+                  "type": "number"
+                },
+                "internal_code": {
+                  "type": "string"
+                },
+                "retryable": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "error"
+              ],
+              "additionalProperties": {}
+            }
+          ]
+        },
+        "display": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "table",
+                    "chart",
+                    "metric",
+                    "code",
+                    "text",
+                    "list",
+                    "map"
+                  ]
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "chart": {
+              "type": "object",
+              "properties": {
+                "chartType": {
+                  "type": "string"
+                },
+                "x": {
+                  "type": "string"
+                },
+                "y": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  ]
+                },
+                "color": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "xLabel": {
+                  "type": "string"
+                },
+                "yLabel": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            },
+            "metric": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "trend": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "up",
+                        "down",
+                        "neutral"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "trendValue": {
+                  "type": "string"
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "good",
+                        "warning",
+                        "critical"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": {}
+            },
+            "code": {
+              "type": "object",
+              "properties": {
+                "language": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "sql",
+                        "json",
+                        "bash",
+                        "typescript"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "executable": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": {}
+            },
+            "map": {
+              "type": "object",
+              "properties": {
+                "lat": {
+                  "type": "string"
+                },
+                "lon": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            }
+          },
+          "additionalProperties": {}
+        },
+        "summary": {
+          "type": "string"
+        },
+        "insights": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "severity": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "info",
+                      "warning",
+                      "critical"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "column": {
+                "type": "string"
+              },
+              "value": {}
+            },
+            "required": [
+              "severity",
+              "message"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "meta": {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string"
+            },
+            "executionTimeMs": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "rowCount": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "rowCapReached": {
+              "type": "boolean"
+            },
+            "maskedColumns": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "maskedCells": {
+              "type": "number"
+            },
+            "connection": {
+              "type": "string"
+            },
+            "dialect": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "postgres",
+                    "mysql",
+                    "mssql"
+                  ]
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "cacheHit": {
+              "type": "boolean"
+            },
+            "plan": {}
+          },
+          "additionalProperties": {}
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": {}
+    },
+    "annotations": {
+      "title": "List Saved Queries",
+      "readOnlyHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
     "name": "optimize_query",
     "description": "Analyze a SQL query's plan and return ranked optimization recommendations with explanations. Returns a `verdict` (`efficient` / `needs_attention`) plus findings: full/sequential scans, nested-loop joins, and — on mysql — temporary tables and filesorts. It does NOT return a rewritten query; `original_query` comes back unchanged and any rewrite is yours to author from the recommendations. The plan is ESTIMATED on all three dialects (pg `EXPLAIN (ANALYZE false, FORMAT JSON)`, mysql `EXPLAIN`, mssql `SHOWPLAN_XML`) — the query is never executed, so run-time-only conditions such as a sort spilling to disk cannot be detected and are not reported. Ready-to-run index DDL is available only on mssql, where SHOWPLAN carries the optimizer's own missing-index statements; on postgres/mysql the recommendation names the WHERE/JOIN columns to index instead. [BUILD tier]",
     "inputSchema": {
@@ -5384,444 +7167,8 @@
     }
   },
   {
-    "name": "query_firewall",
-    "description": "Manage and test per-connection SQL firewall rules that block, warn, or log matching queries — distinct from pii_scan, which scans stored data (not SQL text) for PII. action=add_rule creates a rule (rule_name + RE2 pattern; optional block_action: block/warn/log, default block — only \"block\" is enforced, \"warn\"/\"log\" are advisory-only). action=remove_rule deletes by name or id. action=list_rules is read-only. action=test_query checks a sql string against the built-in guard plus your rules and returns a verdict without running it. add_rule/remove_rule write; changes take effect within 60s. All actions count against quota. Limits: 50 rules/connection, 512-char patterns. [ARCHITECT tier]",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "action": {
-          "type": "string",
-          "enum": [
-            "add_rule",
-            "remove_rule",
-            "list_rules",
-            "test_query"
-          ],
-          "description": "What to do"
-        },
-        "rule_name": {
-          "description": "Rule name",
-          "type": "string",
-          "maxLength": 256
-        },
-        "pattern": {
-          "description": "Regex pattern to match",
-          "type": "string",
-          "maxLength": 2000
-        },
-        "block_action": {
-          "description": "Action when matched (default block)",
-          "type": "string",
-          "enum": [
-            "block",
-            "warn",
-            "log"
-          ]
-        },
-        "message": {
-          "description": "Message shown when rule triggers",
-          "type": "string",
-          "maxLength": 500
-        },
-        "sql": {
-          "description": "SQL to test against rules",
-          "type": "string",
-          "maxLength": 50000
-        },
-        "connection": {
-          "description": "Target connection name from this tenant's inventory. Call `list_connections` to see every name + dialect, then match semantically to the user's intent (e.g. 'analytics' → a connection named `*-analytics-*`; 'prod' → a connection with `prod-` prefix). If the user didn't specify, use the tenant's default (first added). Do not invent names — resolve from `list_connections` output.",
-          "type": "string",
-          "maxLength": 256
-        }
-      },
-      "required": [
-        "action"
-      ],
-      "$schema": "http://json-schema.org/draft-07/schema#"
-    },
-    "outputSchema": {
-      "type": "object",
-      "properties": {
-        "data": {
-          "anyOf": [
-            {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string"
-                  },
-                  "pattern": {
-                    "type": "string"
-                  },
-                  "action": {
-                    "type": "string"
-                  },
-                  "message": {
-                    "type": "string"
-                  }
-                },
-                "additionalProperties": {}
-              }
-            },
-            {
-              "type": "object",
-              "properties": {
-                "added": {
-                  "type": "boolean"
-                },
-                "rule_name": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": "string"
-                },
-                "pattern": {
-                  "type": "string"
-                },
-                "action": {
-                  "type": "string"
-                },
-                "message": {
-                  "type": "string"
-                }
-              },
-              "additionalProperties": {}
-            },
-            {
-              "type": "object",
-              "properties": {
-                "matched": {
-                  "type": "boolean"
-                },
-                "allowed": {
-                  "type": "boolean"
-                },
-                "rule": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "matched_rule": {
-                  "type": "string"
-                },
-                "action": {
-                  "type": "string"
-                },
-                "message": {
-                  "type": "string"
-                }
-              },
-              "additionalProperties": {}
-            },
-            {
-              "type": "object",
-              "properties": {
-                "error": {
-                  "type": "string"
-                },
-                "message": {
-                  "type": "string"
-                },
-                "code": {
-                  "type": "string"
-                },
-                "details": {
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {}
-                },
-                "retry_after_s": {
-                  "type": "number"
-                },
-                "internal_code": {
-                  "type": "string"
-                },
-                "retryable": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "error"
-              ],
-              "additionalProperties": {}
-            }
-          ]
-        },
-        "display": {
-          "type": "object",
-          "properties": {
-            "type": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "enum": [
-                    "table",
-                    "chart",
-                    "metric",
-                    "code",
-                    "text",
-                    "list",
-                    "map"
-                  ]
-                },
-                {
-                  "type": "string"
-                }
-              ]
-            },
-            "chart": {
-              "type": "object",
-              "properties": {
-                "chartType": {
-                  "type": "string"
-                },
-                "x": {
-                  "type": "string"
-                },
-                "y": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    }
-                  ]
-                },
-                "color": {
-                  "type": "string"
-                },
-                "title": {
-                  "type": "string"
-                },
-                "xLabel": {
-                  "type": "string"
-                },
-                "yLabel": {
-                  "type": "string"
-                }
-              },
-              "additionalProperties": {}
-            },
-            "metric": {
-              "type": "object",
-              "properties": {
-                "value": {
-                  "type": [
-                    "string",
-                    "number"
-                  ]
-                },
-                "label": {
-                  "type": "string"
-                },
-                "unit": {
-                  "type": "string"
-                },
-                "trend": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "enum": [
-                        "up",
-                        "down",
-                        "neutral"
-                      ]
-                    },
-                    {
-                      "type": "string"
-                    }
-                  ]
-                },
-                "trendValue": {
-                  "type": "string"
-                },
-                "status": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "enum": [
-                        "good",
-                        "warning",
-                        "critical"
-                      ]
-                    },
-                    {
-                      "type": "string"
-                    }
-                  ]
-                }
-              },
-              "additionalProperties": {}
-            },
-            "code": {
-              "type": "object",
-              "properties": {
-                "language": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "enum": [
-                        "sql",
-                        "json",
-                        "bash",
-                        "typescript"
-                      ]
-                    },
-                    {
-                      "type": "string"
-                    }
-                  ]
-                },
-                "title": {
-                  "type": "string"
-                },
-                "executable": {
-                  "type": "boolean"
-                }
-              },
-              "additionalProperties": {}
-            },
-            "map": {
-              "type": "object",
-              "properties": {
-                "lat": {
-                  "type": "string"
-                },
-                "lon": {
-                  "type": "string"
-                },
-                "label": {
-                  "type": "string"
-                },
-                "title": {
-                  "type": "string"
-                }
-              },
-              "additionalProperties": {}
-            }
-          },
-          "additionalProperties": {}
-        },
-        "summary": {
-          "type": "string"
-        },
-        "insights": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "severity": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "enum": [
-                      "info",
-                      "warning",
-                      "critical"
-                    ]
-                  },
-                  {
-                    "type": "string"
-                  }
-                ]
-              },
-              "message": {
-                "type": "string"
-              },
-              "column": {
-                "type": "string"
-              },
-              "value": {}
-            },
-            "required": [
-              "severity",
-              "message"
-            ],
-            "additionalProperties": {}
-          }
-        },
-        "meta": {
-          "type": "object",
-          "properties": {
-            "tool": {
-              "type": "string"
-            },
-            "executionTimeMs": {
-              "type": [
-                "number",
-                "string"
-              ]
-            },
-            "rowCount": {
-              "type": [
-                "number",
-                "string"
-              ]
-            },
-            "truncated": {
-              "type": "boolean"
-            },
-            "rowCapReached": {
-              "type": "boolean"
-            },
-            "maskedColumns": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "maskedCells": {
-              "type": "number"
-            },
-            "connection": {
-              "type": "string"
-            },
-            "dialect": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "enum": [
-                    "postgres",
-                    "mysql",
-                    "mssql"
-                  ]
-                },
-                {
-                  "type": "string"
-                }
-              ]
-            },
-            "cacheHit": {
-              "type": "boolean"
-            },
-            "plan": {}
-          },
-          "additionalProperties": {}
-        }
-      },
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "additionalProperties": {}
-    },
-    "annotations": {
-      "title": "Query Firewall",
-      "readOnlyHint": false,
-      "destructiveHint": true,
-      "idempotentHint": false,
-      "openWorldHint": false
-    }
-  },
-  {
     "name": "query_history",
-    "description": "Read-only audit log of your own recent query executions on this tenant — SQL text (truncated to 200 chars), execution time, row count, source tool, and error status. History is tenant-wide across every connection: `connection` only selects which name/dialect is echoed in meta, not which entries return. Looks backward only: use suggest_queries for NEW query ideas, or saved_queries to store and re-run a query by name. Backed by a 100-entry ring buffer per tenant, 7-day retention; `limit` (default 20, max 100) trims how many return, not how far back history goes. Counts against daily quota. Returns a table of {sql, execution_ms, rows, tool, error, time}. [BUILD tier]",
+    "description": "Read-only audit log of your own recent query executions on this tenant — SQL text (truncated to 200 chars), execution time, row count, source tool, and error status. History is tenant-wide across every connection: `connection` only selects which name/dialect is echoed in meta, not which entries return. Looks backward only: use suggest_queries for NEW query ideas, or save_query and run_saved_query to store and re-run a query by name. Backed by a 100-entry ring buffer per tenant, 7-day retention; `limit` (default 20, max 100) trims how many return, not how far back history goes. Counts against daily quota. Returns a table of {sql, execution_ms, rows, tool, error, time}. [BUILD tier]",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -6552,7 +7899,7 @@
   },
   {
     "name": "quota",
-    "description": "Check current API usage, daily limit, plan name, and upgrade options.",
+    "description": "Check current API usage, daily limit, reset time, and plan name.",
     "inputSchema": {
       "type": "object",
       "properties": {},
@@ -6575,12 +7922,6 @@
         },
         "plan": {
           "type": "string"
-        },
-        "upgrade_url": {
-          "type": [
-            "string",
-            "null"
-          ]
         },
         "schema_version": {
           "type": "string"
@@ -6656,63 +7997,25 @@
     }
   },
   {
-    "name": "saved_queries",
-    "description": "Personal, named library of reusable SELECT queries — save once, run by name later, instead of re-pasting SQL or scanning query_history's backward-looking log. action=save stores sql under name (fails with name_exists if taken — delete first to replace). action=run executes the stored SQL through the same read-only guard and firewall as query_sql and returns up to 100 rows. action=list returns saved queries (up to 100), optionally filtered by tag. action=delete removes one by name or id. save/run/delete write to tenant storage; list is read-only. All four actions count against daily quota. Returns the saved record, a result table (run), the query list, or a delete confirmation. [BUILD tier]",
+    "name": "remove_firewall_rule",
+    "description": "Remove one SQL firewall rule from a connection by name or id. Queries it blocked are allowed again within 60s. Requires the tools:write scope. Counts against daily quota. [ARCHITECT tier]",
     "inputSchema": {
       "type": "object",
       "properties": {
-        "action": {
+        "rule_name": {
           "type": "string",
-          "enum": [
-            "save",
-            "run",
-            "list",
-            "delete"
-          ],
-          "description": "save | run | list | delete"
-        },
-        "name": {
-          "description": "Query name (save/run/delete)",
-          "type": "string",
-          "maxLength": 256
-        },
-        "id": {
-          "description": "Query ID (alternative to name for run/delete)",
-          "type": "string",
-          "maxLength": 256
-        },
-        "sql": {
-          "description": "SQL to store (required for action=save)",
-          "type": "string",
-          "maxLength": 50000
-        },
-        "description": {
-          "description": "Freeform description (action=save)",
-          "type": "string",
-          "maxLength": 1000
-        },
-        "tags": {
-          "description": "Tags (action=save)",
-          "maxItems": 20,
-          "type": "array",
-          "items": {
-            "type": "string",
-            "maxLength": 256
-          }
-        },
-        "tag": {
-          "description": "Filter by tag (action=list)",
-          "type": "string",
-          "maxLength": 256
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "Rule name or ID, as shown by list_firewall_rules"
         },
         "connection": {
-          "description": "Target connection name from this tenant's inventory. Call `list_connections` to see every name + dialect, then match semantically to the user's intent (e.g. 'analytics' → a connection named `*-analytics-*`; 'prod' → a connection with `prod-` prefix). If the user didn't specify, use the tenant's default (first added). Do not invent names — resolve from `list_connections` output.",
+          "description": "Connection name, as shown by list_connections. Defaults to the first connection added.",
           "type": "string",
           "maxLength": 256
         }
       },
       "required": [
-        "action"
+        "rule_name"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
@@ -6722,63 +8025,731 @@
         "data": {
           "anyOf": [
             {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "name": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "pattern": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            },
+            {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "details": {
+                  "type": "object",
+                  "propertyNames": {
                     "type": "string"
                   },
-                  "description": {
-                    "type": "string"
-                  },
-                  "tags": {
-                    "type": "string"
-                  },
-                  "runs": {
-                    "type": [
-                      "number",
-                      "string"
+                  "additionalProperties": {}
+                },
+                "retry_after_s": {
+                  "type": "number"
+                },
+                "internal_code": {
+                  "type": "string"
+                },
+                "retryable": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "error"
+              ],
+              "additionalProperties": {}
+            }
+          ]
+        },
+        "display": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "table",
+                    "chart",
+                    "metric",
+                    "code",
+                    "text",
+                    "list",
+                    "map"
+                  ]
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "chart": {
+              "type": "object",
+              "properties": {
+                "chartType": {
+                  "type": "string"
+                },
+                "x": {
+                  "type": "string"
+                },
+                "y": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  ]
+                },
+                "color": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "xLabel": {
+                  "type": "string"
+                },
+                "yLabel": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            },
+            "metric": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "trend": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "up",
+                        "down",
+                        "neutral"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "trendValue": {
+                  "type": "string"
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "good",
+                        "warning",
+                        "critical"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": {}
+            },
+            "code": {
+              "type": "object",
+              "properties": {
+                "language": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "sql",
+                        "json",
+                        "bash",
+                        "typescript"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "executable": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": {}
+            },
+            "map": {
+              "type": "object",
+              "properties": {
+                "lat": {
+                  "type": "string"
+                },
+                "lon": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            }
+          },
+          "additionalProperties": {}
+        },
+        "summary": {
+          "type": "string"
+        },
+        "insights": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "severity": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "info",
+                      "warning",
+                      "critical"
                     ]
                   },
-                  "created": {
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "column": {
+                "type": "string"
+              },
+              "value": {}
+            },
+            "required": [
+              "severity",
+              "message"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "meta": {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string"
+            },
+            "executionTimeMs": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "rowCount": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "rowCapReached": {
+              "type": "boolean"
+            },
+            "maskedColumns": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "maskedCells": {
+              "type": "number"
+            },
+            "connection": {
+              "type": "string"
+            },
+            "dialect": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "postgres",
+                    "mysql",
+                    "mssql"
+                  ]
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "cacheHit": {
+              "type": "boolean"
+            },
+            "plan": {}
+          },
+          "additionalProperties": {}
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": {}
+    },
+    "annotations": {
+      "title": "Remove Firewall Rule",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "remove_table_allowlist",
+    "description": "Remove a connection's table allowlist, so queries can reference every table again. Requires the tools:write scope. Counts against daily quota. [ENTERPRISE tier]",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "connection": {
+          "description": "Connection name, as shown by list_connections. Defaults to the first connection added.",
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "table_allowlist": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "table_allowlist_state": {
+                  "type": "string"
+                },
+                "pii_policy": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pii_policy_state": {
+                  "type": "string"
+                },
+                "schema_tables": {
+                  "type": "array",
+                  "items": {
                     "type": "string"
                   }
                 },
-                "required": [
-                  "name"
-                ],
-                "additionalProperties": {}
-              }
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "table_allowlist",
+                "table_allowlist_state",
+                "pii_policy",
+                "pii_policy_state"
+              ],
+              "additionalProperties": {}
             },
             {
               "type": "object",
               "properties": {
-                "id": {
+                "error": {
                   "type": "string"
                 },
-                "name": {
+                "message": {
                   "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "details": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                },
+                "retry_after_s": {
+                  "type": "number"
+                },
+                "internal_code": {
+                  "type": "string"
+                },
+                "retryable": {
+                  "type": "boolean"
                 }
               },
               "required": [
-                "id",
-                "name"
+                "error"
               ],
               "additionalProperties": {}
+            }
+          ]
+        },
+        "display": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "table",
+                    "chart",
+                    "metric",
+                    "code",
+                    "text",
+                    "list",
+                    "map"
+                  ]
+                },
+                {
+                  "type": "string"
+                }
+              ]
             },
-            {
+            "chart": {
               "type": "object",
               "properties": {
-                "deleted": {
+                "chartType": {
+                  "type": "string"
+                },
+                "x": {
+                  "type": "string"
+                },
+                "y": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  ]
+                },
+                "color": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "xLabel": {
+                  "type": "string"
+                },
+                "yLabel": {
                   "type": "string"
                 }
               },
-              "required": [
-                "deleted"
-              ],
               "additionalProperties": {}
             },
+            "metric": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "trend": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "up",
+                        "down",
+                        "neutral"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "trendValue": {
+                  "type": "string"
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "good",
+                        "warning",
+                        "critical"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": {}
+            },
+            "code": {
+              "type": "object",
+              "properties": {
+                "language": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "sql",
+                        "json",
+                        "bash",
+                        "typescript"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "executable": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": {}
+            },
+            "map": {
+              "type": "object",
+              "properties": {
+                "lat": {
+                  "type": "string"
+                },
+                "lon": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            }
+          },
+          "additionalProperties": {}
+        },
+        "summary": {
+          "type": "string"
+        },
+        "insights": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "severity": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "info",
+                      "warning",
+                      "critical"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "column": {
+                "type": "string"
+              },
+              "value": {}
+            },
+            "required": [
+              "severity",
+              "message"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "meta": {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string"
+            },
+            "executionTimeMs": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "rowCount": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "rowCapReached": {
+              "type": "boolean"
+            },
+            "maskedColumns": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "maskedCells": {
+              "type": "number"
+            },
+            "connection": {
+              "type": "string"
+            },
+            "dialect": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "postgres",
+                    "mysql",
+                    "mssql"
+                  ]
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "cacheHit": {
+              "type": "boolean"
+            },
+            "plan": {}
+          },
+          "additionalProperties": {}
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": {}
+    },
+    "annotations": {
+      "title": "Remove Table Allowlist",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "run_saved_query",
+    "description": "Run a saved query by name or id and return up to 100 rows. The stored SQL goes through the same read-only guard and firewall as query_sql, and the saved record is not modified. Counts against daily quota. [BUILD tier]",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Saved query name",
+          "type": "string",
+          "maxLength": 256
+        },
+        "id": {
+          "description": "Saved query ID, as an alternative to name",
+          "type": "string",
+          "maxLength": 256
+        },
+        "connection": {
+          "description": "Connection name, as shown by list_connections. Defaults to the first connection added.",
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "anyOf": [
             {
               "type": "array",
               "items": {
@@ -7085,10 +9056,1527 @@
       "additionalProperties": {}
     },
     "annotations": {
-      "title": "Saved Queries",
+      "title": "Run Saved Query",
+      "readOnlyHint": true,
+      "idempotentHint": true,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "save_query",
+    "description": "Save a SELECT query under a name so run_saved_query can run it later. Fails with name_exists if the name is taken; it never overwrites. The SQL is stored, not run. Requires the tools:write scope. Counts against daily quota. [BUILD tier]",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "Name for the query"
+        },
+        "sql": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50000,
+          "description": "SQL to store"
+        },
+        "description": {
+          "description": "Freeform description",
+          "type": "string",
+          "maxLength": 1000
+        },
+        "tags": {
+          "description": "Tags for filtering in list_saved_queries",
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 256
+          }
+        },
+        "connection": {
+          "description": "Connection name, as shown by list_connections. Defaults to the first connection added.",
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "required": [
+        "name",
+        "sql"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": {}
+            },
+            {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "details": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                },
+                "retry_after_s": {
+                  "type": "number"
+                },
+                "internal_code": {
+                  "type": "string"
+                },
+                "retryable": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "error"
+              ],
+              "additionalProperties": {}
+            }
+          ]
+        },
+        "display": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "table",
+                    "chart",
+                    "metric",
+                    "code",
+                    "text",
+                    "list",
+                    "map"
+                  ]
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "chart": {
+              "type": "object",
+              "properties": {
+                "chartType": {
+                  "type": "string"
+                },
+                "x": {
+                  "type": "string"
+                },
+                "y": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  ]
+                },
+                "color": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "xLabel": {
+                  "type": "string"
+                },
+                "yLabel": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            },
+            "metric": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "trend": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "up",
+                        "down",
+                        "neutral"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "trendValue": {
+                  "type": "string"
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "good",
+                        "warning",
+                        "critical"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": {}
+            },
+            "code": {
+              "type": "object",
+              "properties": {
+                "language": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "sql",
+                        "json",
+                        "bash",
+                        "typescript"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "executable": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": {}
+            },
+            "map": {
+              "type": "object",
+              "properties": {
+                "lat": {
+                  "type": "string"
+                },
+                "lon": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            }
+          },
+          "additionalProperties": {}
+        },
+        "summary": {
+          "type": "string"
+        },
+        "insights": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "severity": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "info",
+                      "warning",
+                      "critical"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "column": {
+                "type": "string"
+              },
+              "value": {}
+            },
+            "required": [
+              "severity",
+              "message"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "meta": {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string"
+            },
+            "executionTimeMs": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "rowCount": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "rowCapReached": {
+              "type": "boolean"
+            },
+            "maskedColumns": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "maskedCells": {
+              "type": "number"
+            },
+            "connection": {
+              "type": "string"
+            },
+            "dialect": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "postgres",
+                    "mysql",
+                    "mssql"
+                  ]
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "cacheHit": {
+              "type": "boolean"
+            },
+            "plan": {}
+          },
+          "additionalProperties": {}
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": {}
+    },
+    "annotations": {
+      "title": "Save Query",
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "save_table_baseline",
+    "description": "Save a table's current row count and latest record as its baseline for compare_table, and report the change from the baseline it replaces. One baseline is kept per connection and table, shared by everyone who uses that connection, and it expires after 7 days. The table itself is not changed. Requires the tools:write scope. Counts against daily quota. [ARCHITECT tier]",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "table": {
+          "type": "string",
+          "maxLength": 256,
+          "description": "Table name, optionally schema-qualified"
+        },
+        "column": {
+          "description": "Date column used for the latest record. Defaults to the first date column.",
+          "type": "string",
+          "maxLength": 256
+        },
+        "connection": {
+          "description": "Connection name, as shown by list_connections. Defaults to the first connection added.",
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "required": [
+        "table"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "table": {
+                  "type": "string"
+                },
+                "current_count": {
+                  "type": [
+                    "number",
+                    "string"
+                  ]
+                },
+                "latest_record": {
+                  "type": [
+                    "string",
+                    "number",
+                    "null"
+                  ]
+                },
+                "baseline": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "table"
+              ],
+              "additionalProperties": {}
+            },
+            {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "details": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                },
+                "retry_after_s": {
+                  "type": "number"
+                },
+                "internal_code": {
+                  "type": "string"
+                },
+                "retryable": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "error"
+              ],
+              "additionalProperties": {}
+            }
+          ]
+        },
+        "display": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "table",
+                    "chart",
+                    "metric",
+                    "code",
+                    "text",
+                    "list",
+                    "map"
+                  ]
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "chart": {
+              "type": "object",
+              "properties": {
+                "chartType": {
+                  "type": "string"
+                },
+                "x": {
+                  "type": "string"
+                },
+                "y": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  ]
+                },
+                "color": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "xLabel": {
+                  "type": "string"
+                },
+                "yLabel": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            },
+            "metric": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "trend": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "up",
+                        "down",
+                        "neutral"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "trendValue": {
+                  "type": "string"
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "good",
+                        "warning",
+                        "critical"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": {}
+            },
+            "code": {
+              "type": "object",
+              "properties": {
+                "language": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "sql",
+                        "json",
+                        "bash",
+                        "typescript"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "executable": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": {}
+            },
+            "map": {
+              "type": "object",
+              "properties": {
+                "lat": {
+                  "type": "string"
+                },
+                "lon": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            }
+          },
+          "additionalProperties": {}
+        },
+        "summary": {
+          "type": "string"
+        },
+        "insights": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "severity": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "info",
+                      "warning",
+                      "critical"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "column": {
+                "type": "string"
+              },
+              "value": {}
+            },
+            "required": [
+              "severity",
+              "message"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "meta": {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string"
+            },
+            "executionTimeMs": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "rowCount": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "rowCapReached": {
+              "type": "boolean"
+            },
+            "maskedColumns": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "maskedCells": {
+              "type": "number"
+            },
+            "connection": {
+              "type": "string"
+            },
+            "dialect": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "postgres",
+                    "mysql",
+                    "mssql"
+                  ]
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "cacheHit": {
+              "type": "boolean"
+            },
+            "plan": {}
+          },
+          "additionalProperties": {}
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": {}
+    },
+    "annotations": {
+      "title": "Save Table Baseline",
       "readOnlyHint": false,
       "destructiveHint": true,
       "idempotentHint": false,
+      "openWorldHint": true
+    }
+  },
+  {
+    "name": "set_pii_policy",
+    "description": "Turn PII masking of query results on or off for a connection and choose which kinds are masked. Masking is a heuristic based on column names, not a compliance guarantee. Requires the tools:write scope. Counts against daily quota. [ENTERPRISE tier]",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "pii_enabled": {
+          "type": "boolean",
+          "description": "true masks matching columns in query results; false turns masking off"
+        },
+        "mask_patterns": {
+          "description": "PII kinds to mask (default: all)",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "email",
+              "ssn",
+              "phone",
+              "credit_card",
+              "ipv4",
+              "jwt",
+              "bearer_token"
+            ]
+          }
+        },
+        "connection": {
+          "description": "Connection name, as shown by list_connections. Defaults to the first connection added.",
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "required": [
+        "pii_enabled"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "table_allowlist": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "table_allowlist_state": {
+                  "type": "string"
+                },
+                "pii_policy": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pii_policy_state": {
+                  "type": "string"
+                },
+                "schema_tables": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "table_allowlist",
+                "table_allowlist_state",
+                "pii_policy",
+                "pii_policy_state"
+              ],
+              "additionalProperties": {}
+            },
+            {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "details": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                },
+                "retry_after_s": {
+                  "type": "number"
+                },
+                "internal_code": {
+                  "type": "string"
+                },
+                "retryable": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "error"
+              ],
+              "additionalProperties": {}
+            }
+          ]
+        },
+        "display": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "table",
+                    "chart",
+                    "metric",
+                    "code",
+                    "text",
+                    "list",
+                    "map"
+                  ]
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "chart": {
+              "type": "object",
+              "properties": {
+                "chartType": {
+                  "type": "string"
+                },
+                "x": {
+                  "type": "string"
+                },
+                "y": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  ]
+                },
+                "color": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "xLabel": {
+                  "type": "string"
+                },
+                "yLabel": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            },
+            "metric": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "trend": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "up",
+                        "down",
+                        "neutral"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "trendValue": {
+                  "type": "string"
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "good",
+                        "warning",
+                        "critical"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": {}
+            },
+            "code": {
+              "type": "object",
+              "properties": {
+                "language": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "sql",
+                        "json",
+                        "bash",
+                        "typescript"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "executable": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": {}
+            },
+            "map": {
+              "type": "object",
+              "properties": {
+                "lat": {
+                  "type": "string"
+                },
+                "lon": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            }
+          },
+          "additionalProperties": {}
+        },
+        "summary": {
+          "type": "string"
+        },
+        "insights": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "severity": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "info",
+                      "warning",
+                      "critical"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "column": {
+                "type": "string"
+              },
+              "value": {}
+            },
+            "required": [
+              "severity",
+              "message"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "meta": {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string"
+            },
+            "executionTimeMs": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "rowCount": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "rowCapReached": {
+              "type": "boolean"
+            },
+            "maskedColumns": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "maskedCells": {
+              "type": "number"
+            },
+            "connection": {
+              "type": "string"
+            },
+            "dialect": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "postgres",
+                    "mysql",
+                    "mssql"
+                  ]
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "cacheHit": {
+              "type": "boolean"
+            },
+            "plan": {}
+          },
+          "additionalProperties": {}
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": {}
+    },
+    "annotations": {
+      "title": "Set PII Masking Policy",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "set_table_allowlist",
+    "description": "Replace a connection's table allowlist. Queries may then reference only the listed tables, enforced across subqueries, CTEs and JOINs. An empty array blocks every table. Requires the tools:write scope. Counts against daily quota. [ENTERPRISE tier]",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tables": {
+          "maxItems": 500,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "description": "Allowed tables, bare ('users') or schema-qualified ('public.users'). An empty array blocks all tables."
+        },
+        "connection": {
+          "description": "Connection name, as shown by list_connections. Defaults to the first connection added.",
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "required": [
+        "tables"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "table_allowlist": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "table_allowlist_state": {
+                  "type": "string"
+                },
+                "pii_policy": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pii_policy_state": {
+                  "type": "string"
+                },
+                "schema_tables": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "table_allowlist",
+                "table_allowlist_state",
+                "pii_policy",
+                "pii_policy_state"
+              ],
+              "additionalProperties": {}
+            },
+            {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "details": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                },
+                "retry_after_s": {
+                  "type": "number"
+                },
+                "internal_code": {
+                  "type": "string"
+                },
+                "retryable": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "error"
+              ],
+              "additionalProperties": {}
+            }
+          ]
+        },
+        "display": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "table",
+                    "chart",
+                    "metric",
+                    "code",
+                    "text",
+                    "list",
+                    "map"
+                  ]
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "chart": {
+              "type": "object",
+              "properties": {
+                "chartType": {
+                  "type": "string"
+                },
+                "x": {
+                  "type": "string"
+                },
+                "y": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  ]
+                },
+                "color": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "xLabel": {
+                  "type": "string"
+                },
+                "yLabel": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            },
+            "metric": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "trend": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "up",
+                        "down",
+                        "neutral"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "trendValue": {
+                  "type": "string"
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "good",
+                        "warning",
+                        "critical"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": {}
+            },
+            "code": {
+              "type": "object",
+              "properties": {
+                "language": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "sql",
+                        "json",
+                        "bash",
+                        "typescript"
+                      ]
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "executable": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": {}
+            },
+            "map": {
+              "type": "object",
+              "properties": {
+                "lat": {
+                  "type": "string"
+                },
+                "lon": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": {}
+            }
+          },
+          "additionalProperties": {}
+        },
+        "summary": {
+          "type": "string"
+        },
+        "insights": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "severity": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "info",
+                      "warning",
+                      "critical"
+                    ]
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "column": {
+                "type": "string"
+              },
+              "value": {}
+            },
+            "required": [
+              "severity",
+              "message"
+            ],
+            "additionalProperties": {}
+          }
+        },
+        "meta": {
+          "type": "object",
+          "properties": {
+            "tool": {
+              "type": "string"
+            },
+            "executionTimeMs": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "rowCount": {
+              "type": [
+                "number",
+                "string"
+              ]
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "rowCapReached": {
+              "type": "boolean"
+            },
+            "maskedColumns": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "maskedCells": {
+              "type": "number"
+            },
+            "connection": {
+              "type": "string"
+            },
+            "dialect": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "postgres",
+                    "mysql",
+                    "mssql"
+                  ]
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "cacheHit": {
+              "type": "boolean"
+            },
+            "plan": {}
+          },
+          "additionalProperties": {}
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": {}
+    },
+    "annotations": {
+      "title": "Set Table Allowlist",
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
       "openWorldHint": false
     }
   },
@@ -8135,34 +11623,25 @@
     }
   },
   {
-    "name": "watch_table",
-    "description": "Snapshot a table's row count and latest record, and compare against the snapshot taken by the PREVIOUS call. There is no scheduler and no background polling — nothing runs between calls, so the first call only establishes a baseline and you must call it again to see any change. [ARCHITECT tier]",
+    "name": "test_firewall_query",
+    "description": "Check a SQL string against the built-in read-only guard and the connection's firewall rules, and return whether it would be allowed. The SQL is not run. For PII in stored data, see pii_scan. Counts against daily quota. [ARCHITECT tier]",
     "inputSchema": {
       "type": "object",
       "properties": {
-        "table": {
+        "sql": {
           "type": "string",
-          "maxLength": 256,
-          "description": "Table to monitor"
-        },
-        "condition": {
-          "description": "What to watch: 'new rows', 'row count drops'",
-          "type": "string",
-          "maxLength": 256
-        },
-        "column": {
-          "description": "Date column to track latest",
-          "type": "string",
-          "maxLength": 256
+          "minLength": 1,
+          "maxLength": 50000,
+          "description": "SQL to test"
         },
         "connection": {
-          "description": "Target connection name from this tenant's inventory. Call `list_connections` to see every name + dialect, then match semantically to the user's intent (e.g. 'analytics' → a connection named `*-analytics-*`; 'prod' → a connection with `prod-` prefix). If the user didn't specify, use the tenant's default (first added). Do not invent names — resolve from `list_connections` output.",
+          "description": "Connection name, as shown by list_connections. Defaults to the first connection added.",
           "type": "string",
           "maxLength": 256
         }
       },
       "required": [
-        "table"
+        "sql"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#"
     },
@@ -8174,28 +11653,21 @@
             {
               "type": "object",
               "properties": {
-                "table": {
+                "allowed": {
+                  "type": "boolean"
+                },
+                "matched_rule": {
                   "type": "string"
                 },
-                "current_count": {
-                  "type": [
-                    "number",
-                    "string"
-                  ]
+                "action": {
+                  "type": "string"
                 },
-                "latest_record": {
-                  "type": [
-                    "string",
-                    "number",
-                    "null"
-                  ]
-                },
-                "baseline": {
-                  "type": "boolean"
+                "message": {
+                  "type": "string"
                 }
               },
               "required": [
-                "table"
+                "allowed"
               ],
               "additionalProperties": {}
             },
@@ -8495,10 +11967,10 @@
       "additionalProperties": {}
     },
     "annotations": {
-      "title": "Watch Table",
+      "title": "Test Query Against Firewall",
       "readOnlyHint": true,
-      "idempotentHint": false,
-      "openWorldHint": true
+      "idempotentHint": true,
+      "openWorldHint": false
     }
   }
 ]
