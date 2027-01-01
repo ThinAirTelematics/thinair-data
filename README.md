@@ -1,8 +1,8 @@
 # ThinAir Data MCP Server
 
-**The only MCP database server for PostgreSQL, MySQL, and SQL Server in one session** — 26 tools across 4 tiers — schema introspection, cross-database compare, query firewall, PII scanning, N+1 detection, and runtime connection management. Read-only data access by design.
+**The only MCP database server for PostgreSQL, MySQL, and SQL Server in one session** — 36 tools across 4 tiers — schema introspection, cross-database compare, query firewall, PII scanning, N+1 detection, and runtime connection management. Read-only data access by design.
 
-**<!-- BEGIN:TOOLCOUNT -->26<!-- END:TOOLCOUNT --> tools** · PostgreSQL · MySQL · SQL Server · Read-only data access, schema discovery, profiling, SQL safety, anomaly detection
+**<!-- BEGIN:TOOLCOUNT -->36<!-- END:TOOLCOUNT --> tools** · PostgreSQL · MySQL · SQL Server · Read-only data access, schema discovery, profiling, SQL safety, anomaly detection
 
 [![npm version](https://img.shields.io/npm/v/@thinairtelematics/data)](https://www.npmjs.com/package/@thinairtelematics/data)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -33,7 +33,7 @@ ThinAir Data is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io
 - **Multi-database** — PostgreSQL, MySQL, SQL Server in a single session. Cross-database compare with one tool call.
 - **Read-only by design** — SQL guards, database-session read-only mode where supported, and optional per-connection firewall rules.
 - **Dialect-aware** — every tool understands `SELECT TOP 10` (mssql) vs `LIMIT` (others) and routes syntax correctly per connection.
-- **Tiered capability** — 26 tools across 4 tiers: schema introspection, query execution + history, EXPLAIN/optimization, anomaly detection, PII scanning, N+1 detection, query firewall, cross-DB compare, and runtime connection management (add/remove).
+- **Tiered capability** — 36 tools across 4 tiers: schema introspection, query execution + history, EXPLAIN/optimization, anomaly detection, PII scanning, N+1 detection, query firewall, cross-DB compare, and runtime connection management (add/remove).
 - **Connections are managed at runtime** — added per-tenant via the `add_connection` tool after sign-in. Never an env var or install-time config.
 
 ## Product Links
@@ -53,15 +53,15 @@ product:
 
 | Surface | URL | Carries |
 |---------|-----|---------|
-| Agent card (A2A) | `https://data.thinair.co/.well-known/agent-card.json` | Protocol version, endpoint, transport, auth schemes, and all 26 skills |
-| Skills index | `https://data.thinair.co/.well-known/skills.json` | Machine-readable catalog of the 26 tools |
+| Agent card (A2A) | `https://data.thinair.co/.well-known/agent-card.json` | Protocol version, endpoint, transport, auth schemes, and all 36 skills |
+| Skills index | `https://data.thinair.co/.well-known/skills.json` | Machine-readable catalog of the 36 tools |
 | LLM guide | `https://data.thinair.co/llms.txt` | Plain-text orientation for language models |
 
 The MCP endpoint itself is `https://data.thinair.co/mcp` (streamable-http; OAuth 2.1
 keyless, or `Authorization: Bearer`).
 <!-- END:AGENT-DISCOVERY -->
 
-## Tools (selected — full list of 26 in [docs](https://data.thinair.co/docs/tools))
+## Tools (selected — full list of 36 in [docs](https://data.thinair.co/docs/tools))
 
 <!-- BEGIN:TOOLS -->
 | Tool | Tier | Description |
@@ -75,9 +75,14 @@ keyless, or `Authorization: Bearer`).
 | `detect_anomalies` | discover | Volume drops/spikes, data gaps, value concentration, null rates, stale data |
 | `pii_scan` | build | Heuristic sweep of string columns across tables for PII patterns (email, SSN, card, phone, JWT, bearer token) |
 | `find_n_plus_one` | architect | Identify N+1 query patterns in `query_history` |
-| `query_firewall` | architect | Per-connection custom-block rules (deny specific tables/queries) |
+| `add_firewall_rule` | architect | Add a per-connection custom-block rule (deny specific tables/queries); requires write permission |
 
-`add_connection`, `remove_connection`, `optimize_query`, `explain_query`, `suggest_queries`, `generate_migration`, `generate_seed_data`, `watch_table`, `saved_queries`, `impact_analysis`, `configure_allowlist`, and others round out the 26-tool surface.
+`add_connection`, `remove_connection`, `optimize_query`, `explain_query`, `suggest_queries`, `generate_migration`, `generate_seed_data`, `compare_table`, `list_saved_queries`, `impact_analysis`, `set_table_allowlist`, and others round out the 36-tool surface.
+
+[`tools.json`](tools.json) is the tool list served at `https://data.thinair.co/mcp/v2`. The existing
+`https://data.thinair.co/mcp` endpoint serves the same 36 tools, plus four older names kept for
+clients already using them and marked deprecated: `saved_queries`, `query_firewall`,
+`configure_allowlist` and `watch_table`.
 <!-- END:TOOLS -->
 
 ## Quick Start

@@ -6,6 +6,15 @@ and the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
 ## [Unreleased]
 
+### Changed
+- `tools.json` re-synced with the live tool catalog: 36 tools, as served at
+  `https://data.thinair.co/mcp/v2`. `saved_queries`, `query_firewall`,
+  `configure_allowlist` and `watch_table` are replaced by single-purpose tools.
+  The old names still work on `https://data.thinair.co/mcp`, marked deprecated;
+  `watch_table` there now requires write permission (read-only clients: use
+  `compare_table`).
+- README tool counts and names updated to match.
+
 ## [2.2.2] — 2026-10-06
 
 ### Security
